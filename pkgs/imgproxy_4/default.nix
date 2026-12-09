@@ -2,11 +2,13 @@
 # the major version production runs (Portal-Wholesale/tofu
 # modules/aws/constants/imgproxy-image.json, tofu-r5w). nixpkgs still ships
 # 3.31.3 as `imgproxy`; this is a separate attribute so consumers switch on
-# purpose. Based on nixpkgs' imgproxy package. v4 needs Go >= 1.27.4 (go.mod)
-# and libvips >= 8.15.
+# purpose. Based on nixpkgs' imgproxy package. v4 needs Go >= 1.27.4 and
+# libvips >= 8.15.
 {
   lib,
-  buildGoModule,
+  buildGo127Module,
+  go_1_27,
+  fetchurl,
   fetchFromGitHub,
   pkg-config,
   vips,
@@ -16,6 +18,22 @@
 }:
 
 let
+  # go.mod and vendored modules (lefthook) require go >= 1.27.4, and nixpkgs
+  # builds with GOTOOLCHAIN=local. The cms and clan nixpkgs pins have go_1_27
+  # at 1.27.3, so take the 1.27.4 patch release there; a nixpkgs that already
+  # has it is used as is. Drop this once both pins carry go_1_27 >= 1.27.4.
+  go =
+    if lib.versionAtLeast go_1_27.version "1.27.4" then
+      go_1_27
+    else
+      go_1_27.overrideAttrs (_: {
+        version = "1.27.4";
+        src = fetchurl {
+          url = "https://go.dev/dl/go1.27.4.src.tar.gz";
+          hash = "sha256-c8+4VxrsDAEXdofbhxY9Rqog6XeWcncokaoXZU2aYJk=";
+        };
+      });
+
   # The tests read images from the testdata/test-images submodule, whose
   # .gitmodules URL is SSH; fetch that public repo at the pinned commit.
   testImages = fetchFromGitHub {
@@ -25,7 +43,7 @@ let
     hash = "sha256-QBXAEjvhuFFDbWj1RIETc1pLwkNfyRizAZFZLwWPKSk=";
   };
 in
-buildGoModule (finalAttrs: {
+(buildGo127Module.override { inherit go; }) (finalAttrs: {
   pname = "imgproxy";
   version = "4.0.27";
 
