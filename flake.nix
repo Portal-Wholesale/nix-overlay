@@ -30,6 +30,7 @@
             cf
             crit
             fb-idb
+            imgproxy_4
             playwright-cli
             process-compose-mcp
             secretspec

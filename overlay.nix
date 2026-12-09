@@ -7,6 +7,7 @@ final: prev: {
   crit = final.callPackage ./pkgs/crit { };
   fb-idb = final.callPackage ./pkgs/fb-idb { };
   idb-companion = final.callPackage ./pkgs/idb-companion { };
+  imgproxy_4 = final.callPackage ./pkgs/imgproxy_4 { };
   playwright-cli = final.callPackage ./pkgs/playwright-cli { };
   process-compose-mcp = final.callPackage ./pkgs/process-compose-mcp { };
   secretspec = final.callPackage ./pkgs/secretspec { };
