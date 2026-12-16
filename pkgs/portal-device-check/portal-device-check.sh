@@ -32,9 +32,36 @@ sl=$(sysadminctl -screenLock status 2>&1 | grep -io 'screenLock.*')
 if echo "$sl" | grep -qiE 'immediate|delay is 0 '; then pass "Password required immediately ($sl)"
 else fail "Lock delay: ${sl:-unknown}" "System Settings > Lock Screen > 'Require password after screen saver begins or display is turned off' = Immediately"; fi
 
-section "Firewall"
-if /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null | grep -qiE 'enabled|State = [12]'; then pass "Firewall on"
-else fail "Firewall off" "System Settings > Network > Firewall > On"; fi
+section "Network exposure"
+# Remote access is over Tailscale only (its ACLs are code). On Wi-Fi or LAN,
+# nothing may listen. Allowed: loopback, Tailscale addresses, Tailscale itself,
+# and Apple's device handoff (rapportd).
+exposed=$(netstat -anv -p tcp 2>/dev/null | awk '
+  /LISTEN/ {
+    addr = $4; proc = ""
+    for (i = 11; i <= NF; i++) { proc = proc (proc == "" ? "" : " ") $i; if ($i ~ /:[0-9]+$/) break }
+    sub(/:[0-9]+$/, "", proc)
+    port = addr; sub(/.*\./, "", port)
+    host = addr; sub(/\.[0-9]+$/, "", host)
+    if (host ~ /^(127\.|::1$|localhost)/) next
+    if (host ~ /^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\./ || host ~ /^fd7a:115c:a1e0/) next
+    if (proc ~ /^(io\.tailscale|tailscaled|rapportd)/) next
+    if (host == "*") host = "all interfaces"
+    print proc " on port " port " (" host ")"
+  }' | sort -u)
+if [ -z "$exposed" ]; then
+  pass "Nothing listening on Wi-Fi/LAN"
+else
+  while IFS= read -r line; do
+    case "$line" in
+      ControlCenter*) fail "AirPlay Receiver: $line" "System Settings > General > AirDrop & Handoff > AirPlay Receiver > Off" ;;
+      screensharingd*|ARDAgent*) fail "Screen Sharing: $line" "System Settings > General > Sharing > Screen Sharing / Remote Management > Off" ;;
+      smbd*|netbiosd*) fail "File Sharing: $line" "System Settings > General > Sharing > File Sharing > Off" ;;
+      sshd*|launchd*) fail "Remote Login: $line" "System Settings > General > Sharing > Remote Login > Off (use Tailscale SSH)" ;;
+      *) fail "Exposed: $line" "Make it listen on 127.0.0.1 (or the Tailscale address), or stop it" ;;
+    esac
+  done <<< "$exposed"
+fi
 
 section "Software updates"
 SU=/Library/Preferences/com.apple.SoftwareUpdate
