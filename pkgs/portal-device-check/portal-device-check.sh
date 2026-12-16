@@ -35,7 +35,8 @@ else fail "Lock delay: ${sl:-unknown}" "System Settings > Lock Screen > 'Require
 section "Network exposure"
 # Remote access is over Tailscale only (its ACLs are code). On Wi-Fi or LAN,
 # nothing may listen. Allowed: loopback, Tailscale addresses, Tailscale itself,
-# and Apple's device handoff (rapportd).
+# Apple's device handoff (rapportd) and AirPlay Receiver (ControlCenter), which
+# should be limited to the user's own devices (noted below, not failed).
 exposed=$(netstat -anv -p tcp 2>/dev/null | awk '
   /LISTEN/ {
     addr = $4; proc = ""
@@ -45,22 +46,29 @@ exposed=$(netstat -anv -p tcp 2>/dev/null | awk '
     host = addr; sub(/\.[0-9]+$/, "", host)
     if (host ~ /^(127\.|::1$|localhost)/) next
     if (host ~ /^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\./ || host ~ /^fd7a:115c:a1e0/) next
+    if (proc ~ /^ControlCenter/) { print "AIRPLAY"; next }
     if (proc ~ /^(io\.tailscale|tailscaled|rapportd)/) next
     if (host == "*") host = "all interfaces"
     print proc " on port " port " (" host ")"
   }' | sort -u)
+if printf '%s\n' "$exposed" | grep -qx AIRPLAY; then
+  airplay=1
+  exposed=$(printf '%s\n' "$exposed" | grep -vx AIRPLAY)
+fi
 if [ -z "$exposed" ]; then
   pass "Nothing listening on Wi-Fi/LAN"
 else
   while IFS= read -r line; do
     case "$line" in
-      ControlCenter*) fail "AirPlay Receiver: $line" "System Settings > General > AirDrop & Handoff > AirPlay Receiver > Off" ;;
       screensharingd*|ARDAgent*) fail "Screen Sharing: $line" "System Settings > General > Sharing > Screen Sharing / Remote Management > Off" ;;
       smbd*|netbiosd*) fail "File Sharing: $line" "System Settings > General > Sharing > File Sharing > Off" ;;
       sshd*|launchd*) fail "Remote Login: $line" "System Settings > General > Sharing > Remote Login > Off (use Tailscale SSH)" ;;
       *) fail "Exposed: $line" "Make it listen on 127.0.0.1 (or the Tailscale address), or stop it" ;;
     esac
   done <<< "$exposed"
+fi
+if [ -n "${airplay:-}" ]; then
+  printf '  %si NOTE%s  AirPlay Receiver is on: allowed if limited to your own devices.\n          %s→ System Settings > General > AirDrop & Handoff > Allow AirPlay for = Current User%s\n' "$C$B" "$X" "$Y" "$X"
 fi
 
 section "Software updates"
