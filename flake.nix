@@ -47,7 +47,7 @@
           inherit (pkgs) codiff;
         }
         // nixpkgs.lib.optionalAttrs pkgs.stdenv.isDarwin {
-          inherit (pkgs) rustdesk;
+          inherit (pkgs) rustdesk portal-device-check;
         }
         // nixpkgs.lib.optionalAttrs (nixpkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.idb-companion) {
           inherit (pkgs) idb-companion;

@@ -16,5 +16,6 @@ final: prev: {
   pgbot = final.callPackage ./pkgs/pgbot { };
   meat = final.callPackage ./pkgs/meat { };
   rustdesk = final.callPackage ./pkgs/rustdesk { };
+  portal-device-check = final.callPackage ./pkgs/portal-device-check { };
   portal-nixbot-setup = final.callPackage ./pkgs/portal-nixbot-setup { };
 }
