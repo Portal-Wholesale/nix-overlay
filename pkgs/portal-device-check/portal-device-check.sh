@@ -93,8 +93,14 @@ spctl --status 2>/dev/null | grep -q 'assessments enabled' && pass "Gatekeeper o
   || fail "Gatekeeper off" "Terminal: sudo spctl --master-enable"
 
 section "Find My Mac"
-nvram -x -p 2>/dev/null | grep -q 'fmm-mobileme-token-FMM' && pass "Find My Mac on" \
-  || fail "Find My Mac off" "System Settings > [your name] > iCloud > Find My Mac > On"
+# macOS 26 records it in /Library/Preferences/com.apple.FindMyMac (FMMEnabled);
+# older releases set an NVRAM token instead.
+if [ "$(pref /Library/Preferences/com.apple.FindMyMac FMMEnabled)" = 1 ] \
+  || nvram -x -p 2>/dev/null | grep -q 'fmm-mobileme-token-FMM'; then
+  pass "Find My Mac on"
+else
+  fail "Find My Mac off" "System Settings > [your name] > Devices: this Mac > Find My Mac > On"
+fi
 
 echo
 if [ "$nfix" -eq 0 ]; then
