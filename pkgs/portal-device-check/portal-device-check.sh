@@ -2,22 +2,29 @@
 # Portal endpoint checklist (cms docs/security/policies/acceptable-use-endpoint.md):
 # read-only check of this Mac. Changes nothing. Send the output to Nick.
 
-pass() { printf '  PASS  %s\n' "$1"; }
-fail() { printf '  FIX   %s\n        -> %s\n' "$1" "$2"; }
+# Colour only on a terminal, and never when NO_COLOR is set (no-color.org).
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  B=$'\e[1m' D=$'\e[2m' G=$'\e[32m' R=$'\e[31m' Y=$'\e[33m' C=$'\e[36m' X=$'\e[0m'
+else
+  B= D= G= R= Y= C= X=
+fi
+npass=0 nfix=0
+pass() { npass=$((npass + 1)); printf '  %s✓ PASS%s  %s\n' "$G$B" "$X" "$1"; }
+fail() { nfix=$((nfix + 1)); printf '  %s✗ FIX%s   %s%s%s\n          %s→ %s%s\n' "$R$B" "$X" "$B" "$1" "$X" "$Y" "$2" "$X"; }
+section() { printf '\n%s%s%s\n' "$C$B" "$1" "$X"; }
 pref() { defaults read "$1" "$2" 2>/dev/null; }
 
-echo "Portal device check  $(date '+%Y-%m-%d %H:%M')"
-echo "  Model:   $(system_profiler SPHardwareDataType 2>/dev/null | awk -F': ' '/Model Name/{n=$2} /Model Identifier/{i=$2} END{print n" ("i")"}')"
-echo "  Serial:  $(system_profiler SPHardwareDataType 2>/dev/null | awk -F': ' '/Serial Number/{print $2}')"
-echo "  macOS:   $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
-echo "  User:    $(id -un)"
-echo
+printf '%sPortal device check%s  %s%s%s\n' "$B" "$X" "$D" "$(date '+%Y-%m-%d %H:%M')" "$X"
+echo "  ${D}Model:${X}   $(system_profiler SPHardwareDataType 2>/dev/null | awk -F': ' '/Model Name/{n=$2} /Model Identifier/{i=$2} END{print n" ("i")"}')"
+echo "  ${D}Serial:${X}  $(system_profiler SPHardwareDataType 2>/dev/null | awk -F': ' '/Serial Number/{print $2}')"
+echo "  ${D}macOS:${X}   $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+echo "  ${D}User:${X}    $(id -un)"
 
-# 1. Disk encryption
+section "Disk encryption"
 if fdesetup status 2>/dev/null | grep -q 'FileVault is On'; then pass "FileVault on"
 else fail "FileVault off" "System Settings > Privacy & Security > FileVault > Turn On"; fi
 
-# 2. Screen lock: display sleeps within 5 min, password required immediately
+section "Screen lock"
 ds=$(pmset -g custom 2>/dev/null | awk '/displaysleep/{print $2}' | sort -n | tail -1)
 if [ -n "$ds" ] && [ "$ds" -gt 0 ] && [ "$ds" -le 5 ]; then pass "Display sleeps after ${ds} min"
 else fail "Display sleep is '${ds:-unknown}' min (needs 1-5)" "System Settings > Lock Screen > 'Turn display off when inactive' = 5 minutes or less (battery and power adapter)"; fi
@@ -25,11 +32,11 @@ sl=$(sysadminctl -screenLock status 2>&1 | grep -io 'screenLock.*')
 if echo "$sl" | grep -qiE 'immediate|delay is 0 '; then pass "Password required immediately ($sl)"
 else fail "Lock delay: ${sl:-unknown}" "System Settings > Lock Screen > 'Require password after screen saver begins or display is turned off' = Immediately"; fi
 
-# 3. Firewall
+section "Firewall"
 if /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null | grep -qiE 'enabled|State = [12]'; then pass "Firewall on"
 else fail "Firewall off" "System Settings > Network > Firewall > On"; fi
 
-# 4. Updates: background security fixes automatic, macOS installs by hand
+section "Software updates"
 SU=/Library/Preferences/com.apple.SoftwareUpdate
 chk() { [ "$(pref $SU "$1")" = "${3:-1}" ] && pass "$2" || fail "$2 is not set" "System Settings > General > Software Update > (i) next to Automatic Updates"; }
 v=$(pref $SU AutomaticCheckEnabled); [ "${v:-1}" = 1 ] && pass "Check for updates" || fail "Check for updates off" "System Settings > General > Software Update > (i) next to Automatic Updates"
@@ -37,17 +44,27 @@ chk AutomaticDownload "Download new updates when available"
 chk CriticalUpdateInstall "Install Security Responses and system files"
 [ "$(pref /Library/Preferences/com.apple.commerce AutoUpdate)" = 1 ] && pass "App Store app updates" \
   || fail "App Store app updates off" "Same screen: 'Install application updates from the App Store' on"
-echo "        (Leave 'Install macOS updates' OFF; install those by hand: critical within 7 days, high 30, others 90.)"
-echo "        Pending updates:"
-softwareupdate -l 2>&1 | grep -E '^\s*(\*|Label|Title)' | sed 's/^/          /' || true
+printf '  %sLeave "Install macOS updates" OFF; install those by hand: critical within 7 days, high 30, others 90.%s\n' "$D" "$X"
+pending=$(softwareupdate -l 2>&1 | sed -n 's/^[[:space:]]*Title: \([^,]*\),.*/\1/p')
+if [ -n "$pending" ]; then
+  printf '  %sPending updates:%s\n' "$B" "$X"
+  printf '%s\n' "$pending" | while IFS= read -r u; do printf '    %s•%s %s\n' "$Y" "$X" "$u"; done
+else
+  printf '  %sNo pending updates.%s\n' "$D" "$X"
+fi
 
-# 5. Malware protection
+section "Malware protection"
 spctl --status 2>/dev/null | grep -q 'assessments enabled' && pass "Gatekeeper on" \
   || fail "Gatekeeper off" "Terminal: sudo spctl --master-enable"
 
-# 6. Find My Mac
+section "Find My Mac"
 nvram -x -p 2>/dev/null | grep -q 'fmm-mobileme-token-FMM' && pass "Find My Mac on" \
   || fail "Find My Mac off" "System Settings > [your name] > iCloud > Find My Mac > On"
 
 echo
-echo "Also answer: is this Mac company-owned or personal?"
+if [ "$nfix" -eq 0 ]; then
+  printf '%s%s✓ All %d checks pass.%s\n' "$G" "$B" "$npass" "$X"
+else
+  printf '%s%d to fix%s, %s%d pass%s. Fix the %s✗%s items, then run this again.\n' "$R$B" "$nfix" "$X" "$G" "$npass" "$X" "$R" "$X"
+fi
+printf '%sAlso tell Nick: is this Mac company-owned or personal?%s\n' "$D" "$X"
