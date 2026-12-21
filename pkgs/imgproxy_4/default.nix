@@ -3,7 +3,7 @@
 # modules/aws/constants/imgproxy-image.json, tofu-r5w). nixpkgs still ships
 # 3.31.3 as `imgproxy`; this is a separate attribute so consumers switch on
 # purpose. Based on nixpkgs' imgproxy package. v4 needs Go >= 1.27.4 and
-# libvips >= 8.15.
+# libvips >= 8.15 (built against libvips_8_18, see overlay.nix).
 {
   lib,
   buildGo127Module,

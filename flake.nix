@@ -31,6 +31,7 @@
             crit
             fb-idb
             imgproxy_4
+            libvips_8_18
             playwright-cli
             process-compose-mcp
             secretspec
