@@ -38,9 +38,9 @@ Slots are staggered so Nixbot builds one repo at a time:
 | maintenance-redirect | Mon 16:30 | auto, on green |
 | app-dashboard | Mon 17:30 | auto, on green |
 | brand-builder | Mon 18:00 | auto, on green |
-| agent-console | Tue 14:00 | by hand (repo disallows auto-merge) |
+| agent-console | Tue 14:00 | by hand, weekly (auto-merge is deliberately off) |
 | deploy-orchestrator | Tue 17:00 | auto, on green |
-| cms | Wed 16:00 | by hand / Mergify (see cms runbook; `portal-overlay` is in the monthly lane B) |
+| cms | Wed 16:00 | human `@mergifyio queue` (`portal-overlay` is its weekly lane D) |
 | clan | Thu 16:00 | by hand; Deploy Bot owns `cms-*` and `virtual-machine-cli` |
 
 When adding a repo, give it a slot after Monday 14:00 and keep slots at least
