@@ -26,6 +26,8 @@
         {
           inherit (pkgs)
             beads
+            beads_1_4
+            dolt_2_9
             bws
             cf
             crit
