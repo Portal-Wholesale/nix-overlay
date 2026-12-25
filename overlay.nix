@@ -12,10 +12,12 @@ final: prev: {
   });
   beadbox = final.callPackage ./pkgs/beadbox { };
   beads = final.callPackage ./pkgs/beads { };
+  beads_1_4 = final.callPackage ./pkgs/beads_1_4 { };
   bws = final.callPackage ./pkgs/bws { };
   cf = final.callPackage ./pkgs/cf { };
   codiff = final.callPackage ./pkgs/codiff { };
   crit = final.callPackage ./pkgs/crit { };
+  dolt_2_9 = final.callPackage ./pkgs/dolt_2_9 { };
   fb-idb = final.callPackage ./pkgs/fb-idb { };
   idb-companion = final.callPackage ./pkgs/idb-companion { };
   imgproxy_4 = final.callPackage ./pkgs/imgproxy_4 { vips = final.libvips_8_18; };
